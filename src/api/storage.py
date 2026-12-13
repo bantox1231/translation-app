@@ -26,14 +26,16 @@ _log = logging.getLogger(__name__)
 # id всегда состоит из 32 hex-символов (uuid4().hex). Любой другой id считается чужим:
 # с файлами по нему ничего не делаем (защита от подстановки "*" и "../" в URL).
 _ID_RE = re.compile(r"[0-9a-f]{32}")
-_ALLOWED_EXT = (".pdf", ".png", ".jpg")
+_ALLOWED_EXT = (".pdf", ".png", ".jpg", ".docx", ".txt")
 
 
 @dataclasses.dataclass
 class DocumentRecord:
     id: str
     status: str = "processing"          # "processing" | "ready" | "failed"
-    source_lang: str = ""
+    source_lang: str = ""               # "auto" до распознавания, потом определённый язык
+    target_lang: str = "de"
+    detected: dict | None = None        # результат автоопределения языка (если был "auto")
     source_text: str | None = None
     translated_text: str | None = None
     highlights: list | None = None
@@ -65,14 +67,32 @@ def _tmp_dir() -> Path:
     return path
 
 
+def looks_like_text(head: bytes) -> bool:
+    """Обычный текст в UTF-8: нет нулевых байтов и начало файла декодируется."""
+    if b"\x00" in head:
+        return False
+    for cut in range(4):   # последний символ мог разрезаться границей блока
+        try:
+            head[: len(head) - cut].decode("utf-8")
+            return True
+        except UnicodeDecodeError:
+            continue
+    return False
+
+
 def detect_ext(head: bytes) -> str | None:
-    """Расширение по первым байтам файла: .pdf / .png / .jpg, иначе None."""
+    """Расширение по первым байтам файла: .pdf / .png / .jpg / .docx / .txt, иначе None.
+    DOCX - это zip-архив; что внутри действительно документ Word, проверяет ocr.extract_text."""
     if head.startswith(b"%PDF"):
         return ".pdf"
     if head.startswith(b"\x89PNG"):
         return ".png"
     if head.startswith(b"\xff\xd8\xff"):
         return ".jpg"
+    if head.startswith(b"PK\x03\x04"):
+        return ".docx"
+    if looks_like_text(head):
+        return ".txt"
     return None
 
 
@@ -104,13 +124,13 @@ def _delete_files(doc_id: str) -> None:
 
 # --- Записи ----------------------------------------------------------------------------
 
-def create(source_lang: str) -> str:
+def create(source_lang: str, target_lang: str = "de") -> str:
     """Создаёт запись со статусом processing, возвращает id."""
     doc_id = uuid.uuid4().hex
     now = time.time()
     with _lock:
         _docs[doc_id] = DocumentRecord(
-            id=doc_id, status="processing", source_lang=source_lang,
+            id=doc_id, status="processing", source_lang=source_lang, target_lang=target_lang,
             created_at=now, last_access=now,
         )
     return doc_id
@@ -143,9 +163,11 @@ def update(doc_id: str, **fields) -> bool:
         return True
 
 
-def begin_reprocess(doc_id: str, new_text: str) -> str:
+def begin_reprocess(doc_id: str, new_text: str, source_lang: str | None = None,
+                    target_lang: str | None = None) -> str:
     """
     Атомарно переводит документ в processing для пересчёта по новому тексту.
+    Можно заодно сменить язык оригинала и перевода (пользователь поправил автоопределение).
     Возвращает "ok" | "missing" | "busy".
     Старые результаты сбрасываются: смещения highlights относятся к source_text,
     поэтому source_text, перевод и подсветка не должны расходиться.
@@ -156,6 +178,10 @@ def begin_reprocess(doc_id: str, new_text: str) -> str:
             return "missing"
         if record.status == "processing":
             return "busy"
+        if source_lang:
+            record.source_lang = source_lang
+        if target_lang:
+            record.target_lang = target_lang
         record.status = "processing"
         record.source_text = new_text
         record.translated_text = None

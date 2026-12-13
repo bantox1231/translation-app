@@ -15,11 +15,13 @@ import re
 import unicodedata
 
 from src.checks.highlight import (
+    KY_MONTH_STEMS,
     KY_MONTHS,
     build_word_date_re,
     iter_dates,
     number_spans,
     select_spans,
+    to_valid_date,
 )
 
 # Немецкие названия месяцев (в переводе: «12. März 1995»). Ключи строчными.
@@ -57,6 +59,38 @@ def _find_dates(text: str) -> list:
     return [(s, e, found[(s, e)]) for s, e in chosen]
 
 
+# Дата без года внутри диапазона: «vom 18. Juni bis zum 15. Juli 2024»,
+# «2024-жылдын 18-июнунан тартып 15-июль». Год берётся у ближайшей полной даты.
+_MONTH_ALT = "|".join(sorted((re.escape(m) for m in _MONTHS), key=len, reverse=True))
+_PARTIAL_WORD_RE = re.compile(r"(?<![0-9])([0-9]{1,2})\.?\s*(" + _MONTH_ALT + r")(?![^\W\d_])", re.IGNORECASE)
+_PARTIAL_KY_RE = re.compile(
+    r"(?<![0-9])([0-9]{1,2})-(" + "|".join(sorted(KY_MONTH_STEMS, key=len, reverse=True)) + r")[а-яөүң]*",
+    re.IGNORECASE,
+)
+_RANGE_DISTANCE = 60     # символов до полной даты, у которой берём год
+
+
+def _partial_dates(text: str, full: list) -> set:
+    """Даты без года рядом с полной датой -> {(день, месяц, год)}."""
+    out = set()
+    lookups = ((_PARTIAL_WORD_RE, lambda m: _MONTHS.get(m.lower())),
+               (_PARTIAL_KY_RE, lambda m: KY_MONTH_STEMS.get(m.lower())))
+    for rx, month_of in lookups:
+        for m in rx.finditer(text):
+            if any(_overlap(m.span(), (s, e)) for s, e, _ in full):
+                continue
+            month = month_of(m.group(2))
+            near = [(min(abs(m.start() - e), abs(s - m.end())), date) for s, e, date in full]
+            near = [x for x in near if x[0] <= _RANGE_DISTANCE]
+            if month is None or not near:
+                continue
+            year = min(near)[1][2]
+            date = to_valid_date(int(m.group(1)), month, year)
+            if date:
+                out.add(date)
+    return out
+
+
 def _parse_date_value(value: str):
     """Значение поля-даты -> (день, месяц, год) или None, если разобрать не удалось."""
     dates = _find_dates(value)
@@ -74,7 +108,7 @@ def _overlap(a: tuple, b: tuple) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
 
-def compare(fields: list[dict], translation: str) -> dict:
+def compare(fields: list[dict], translation: str, source_text: str | None = None) -> dict:
     """
     Сверяет поля оригинала (результат find_fields) с текстом перевода.
 
@@ -86,6 +120,8 @@ def compare(fields: list[dict], translation: str) -> dict:
     Одинаковые значения не повторяются. Поле-дату, которую не удалось разобрать,
     сверить нельзя: оно попадает в missing (пусть проверит человек).
     Поля типа "name" и любые другие игнорируются.
+    Дата без года внутри диапазона («18. Juni bis 15. Juli 2024») получает год соседней даты;
+    source_text (оригинал целиком) нужен, чтобы так же понять «15-июль» в оригинале.
     """
     # Единый вид символов (составное и разложенное «ä» считаются одним и тем же).
     text = unicodedata.normalize("NFC", translation or "")
@@ -93,12 +129,15 @@ def compare(fields: list[dict], translation: str) -> dict:
     # --- Что есть в переводе ---
     tr_dates = _find_dates(text)
     date_spans = [(s, e) for s, e, _ in tr_dates]
-    # Числа, пересекающиеся с найденными датами, отбрасываются (initial taken = даты).
-    tr_numbers = select_spans(number_spans(text), list(date_spans))
-
     tr_date_values = {}      # (д, м, г) -> текст в переводе
     for s, e, date in tr_dates:
         tr_date_values.setdefault(date, text[s:e])
+    for date in _partial_dates(text, tr_dates):
+        tr_date_values.setdefault(date, "")
+    # «18. Juni» без года - часть диапазона, а не отдельное число 18.
+    # Числа, пересекающиеся с датами, отбрасываются (initial taken = даты).
+    date_spans += [m.span() for m in _PARTIAL_WORD_RE.finditer(text)]
+    tr_numbers = select_spans(number_spans(text), list(date_spans))
 
     tr_number_values = {}    # цифры -> текст в переводе
     for s, e in sorted(tr_numbers):
@@ -111,6 +150,8 @@ def compare(fields: list[dict], translation: str) -> dict:
         span for f in fields if f.get("type") == "date" and (span := _span(f)) is not None
     ]
     orig_dates = set()
+    if source_text:
+        orig_dates |= _partial_dates(source_text, _find_dates(source_text))
     orig_numbers = set()
     seen = set()
     missing = []

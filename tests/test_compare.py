@@ -159,3 +159,9 @@ def test_whole_document_with_one_changed_digit():
     result = _check(ORIGINAL_DOC, broken)
     assert result["missing"] == [{"type": "number", "value": "21203199500123"}]
     assert result["extra"] == [{"type": "number", "value": "21203199500132"}]
+
+def test_date_range_shares_year():
+    from src.checks.highlight import find_fields
+    src = "2024-жылдын 18-июнунан тартып 15-июль күндөрү узактыгы 28 календардык күн"
+    tr = "vom 18. Juni bis zum 15. Juli 2024, 28 Kalendertage"
+    assert compare(find_fields(src), tr, source_text=src) == {"missing": [], "extra": []}

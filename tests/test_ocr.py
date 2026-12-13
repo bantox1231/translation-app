@@ -171,7 +171,7 @@ def _assert_code(excinfo, code: str):
 
 def test_unsupported_type_by_content(tmp_path):
     # Расширение .pdf, но содержимое не PDF.
-    path = _write(tmp_path, "scan.pdf", b"Just some text, definitely not a document")
+    path = _write(tmp_path, "scan.pdf", b"\x00\x01\x02 binary data, definitely not a document")
     with pytest.raises(DocumentError) as ei:
         extract_text(path, "ru")
     _assert_code(ei, "UNSUPPORTED_TYPE")
@@ -253,7 +253,7 @@ def test_corrupt_image(tmp_path):
 def test_unknown_language_and_bad_psm(tmp_path):
     path = _write(tmp_path, "a.pdf", _pdf_with_text_pages(1))
     with pytest.raises(DocumentError) as ei:
-        extract_text(path, "en")
+        extract_text(path, "xx")
     _assert_code(ei, "UNSUPPORTED_LANG")
     with pytest.raises(DocumentError) as ei:
         extract_text(path, "ru", psm=99)
@@ -356,3 +356,89 @@ def test_mixed_pdf_text_page_and_scanned_page(tmp_path, font_path):
     assert result["used_ocr"] is True
     assert 0.0 <= result["confidence"] <= 100.0
     assert _similarity(RU_LINES, result["pages"][1]) >= 0.8
+
+# --- Улучшения OCR: чужой OCR-слой в PDF, выравнивание фона, мусор, кыргызские буквы ---
+
+
+def test_pdf_invisible_ocr_layer_is_ignored(tmp_path, monkeypatch):
+    # Скан с невидимым чужим OCR-слоем (render_mode=3) должен распознаваться заново.
+    calls = []
+
+    def _fake_ocr(img, lang, psm):
+        calls.append(psm)
+        return "НАШ OCR", [90.0]
+
+    monkeypatch.setattr(ocr_module, "_ocr_image", _fake_ocr)
+    doc = pymupdf.open()
+    page = doc.new_page()
+    buf = BytesIO()
+    Image.new("L", (200, 280), 255).save(buf, format="PNG")
+    page.insert_image(page.rect, stream=buf.getvalue())
+    page.insert_text((72, 72), "KhIPf bI3 PECTIYEJII garbage text layer from a scanner", render_mode=3)
+    path = _write(tmp_path, "scan_with_layer.pdf", doc.tobytes())
+    doc.close()
+
+    result = extract_text(path, "ky")
+
+    assert result["pages"] == ["НАШ OCR"]
+    assert result["used_ocr"] is True
+    assert calls == [config.OCR_PSM]
+
+
+def test_visible_text_layer_is_still_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(ocr_module, "_ocr_image", lambda *a: (_ for _ in ()).throw(AssertionError("OCR не нужен")))
+    path = _write(tmp_path, "text.pdf", _pdf_with_text_pages(1))
+    assert extract_text(path, "ky")["used_ocr"] is False
+
+
+def test_flatten_background_whitens_shadow_and_keeps_text():
+    # Фон от тёмно-серого к светлому (как тень на фото), посередине чёрная полоса «текста».
+    # Пропорции как у страницы: ширина 1600 px, штрих буквы 8 px.
+    img = Image.linear_gradient("L").resize((1600, 1200)).point(lambda v: 90 + v // 3)
+    ImageDraw.Draw(img).rectangle((200, 600, 1400, 608), fill=20)
+    flat = ocr_module._flatten_background(img)
+    assert img.getpixel((10, 10)) < 100                                          # было: тёмная тень
+    assert flat.getpixel((10, 10)) > 215 and flat.getpixel((10, 1190)) > 215    # стало: фон белый везде
+    assert flat.getpixel((800, 604)) < 80                                       # текст тёмный
+
+
+def test_low_confidence_junk_is_dropped(monkeypatch):
+    fake = {
+        "text": ["Бишкек", "&©Л48ж.", "/2-", "\\Саат", "шаары"],
+        "conf": [95, 0, 21, 3, 90],
+        "block_num": [1] * 5, "par_num": [1] * 5, "line_num": [1] * 5,
+    }
+    monkeypatch.setattr(ocr_module.pytesseract, "image_to_data", lambda *a, **k: fake)
+    text, confs = ocr_module._ocr_image(Image.new("L", (10, 10), 255), "ru", 3)
+    assert text == "Бишкек Саат шаары"
+    assert confs == [95.0, 3.0, 90.0]
+
+
+@pytest.fixture
+def tiny_vocab(monkeypatch):
+    from src.ocr import ky_fix
+    ky = {"жөнүндө": 5000, "жөнү": 2000, "аты": 3000, "үчүн": 9000, "учун": 10, "кеп": 600, "көп": 20000,
+          "кызматынын": 800, "орун": 900, "басары": 700, "колу": 500, "бекитүү": 300, "жобону": 200}
+    ru = {"жену": 2600, "семенах": 50, "орун": 0}
+    monkeypatch.setattr(ky_fix, "_vocab", (ky, ru))
+    return ky_fix
+
+
+def test_ky_fix_restores_letters_and_case(tiny_vocab):
+    assert tiny_vocab.fix_text("женунде") == "жөнүндө"
+    assert tiny_vocab.fix_text("ЖЕНУНДЕ") == "ЖӨНҮНДӨ"
+    assert tiny_vocab.fix_text("Учун бекитуу.") == "Үчүн бекитүү."
+    assert tiny_vocab.fix_text("кеп") == "кеп"                 # оба слова настоящие: не трогаем
+
+
+def test_ky_fix_russian_word_depends_on_line_language(tiny_vocab):
+    # «жену» - русское слово; в кыргызской строке это «жөнү».
+    ky_line = "кызматынын орун басары (колу) аты-жену"
+    assert tiny_vocab.fix_text(ky_line) == "кызматынын орун басары (колу) аты-жөнү"
+    assert tiny_vocab.fix_text("Передайте жену и семенах") == "Передайте жену и семенах"
+
+
+def test_ky_fix_without_vocab_is_noop(monkeypatch):
+    from src.ocr import ky_fix
+    monkeypatch.setattr(ky_fix, "_vocab", ({}, {}))
+    assert ky_fix.fix_text("женунде") == "женунде"

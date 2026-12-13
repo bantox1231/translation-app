@@ -10,10 +10,17 @@ torch
 gradio>=4.0          # только для scripts/demo_gradio.py
 sacrebleu>=2.4       # только для оценки качества
 pandas
-# для режима документов (позже):
-# pytesseract
-# pdf2image
-# pillow
+sentencepiece        # токенизатор NLLB
+# определение языка
+scikit-learn
+joblib
+# режим документов
+pymupdf
+pytesseract
+pillow
+numpy                # выравнивание фона перед OCR
+python-docx
+rapidfuzz            # только для scripts/eval_ocr.py
 # для тестов:
 # pytest
 # httpx

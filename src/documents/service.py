@@ -16,6 +16,7 @@ from src.api import storage
 from src.checks.compare import compare
 from src.checks.highlight import find_fields
 from src.ocr.ocr import DocumentError, extract_text
+from src.translation.detect import detect
 from src.translation.model import translator
 
 # Один рабочий поток: задачи выполняются строго по очереди.
@@ -53,18 +54,20 @@ def check_text(text: str) -> str | None:
     return None
 
 
-def _analyze(text: str, source_lang: str) -> tuple[str, list, dict]:
-    """Перевод на немецкий, подсветка полей по исходному тексту, сверка с переводом."""
+def _analyze(text: str, source_lang: str, target_lang: str = "de") -> tuple[str, list, dict]:
+    """Перевод, подсветка полей по исходному тексту, сверка с переводом."""
+    if source_lang == target_lang:
+        raise _JobError("SAME_LANGUAGE")
     try:
-        translation = translator.translate(text, source_lang, "de")
+        translation = translator.translate(text, source_lang, target_lang)
     except Exception:
         raise _JobError("TRANSLATION_FAILED") from None
     fields = find_fields(text)
-    mismatches = compare(fields, translation)
+    mismatches = compare(fields, translation, source_text=text)
     return translation, fields, mismatches
 
 
-def process_upload(doc_id: str, path: str, source_lang: str) -> None:
+def process_upload(doc_id: str, path: str, source_lang: str, target_lang: str = "de") -> None:
     """Выполняется в рабочем потоке: OCR -> перевод -> подсветка -> сверка."""
     try:
         # Документ могли удалить, пока задача стояла в очереди: не тратим время на OCR.
@@ -83,7 +86,16 @@ def process_upload(doc_id: str, path: str, source_lang: str) -> None:
         if code is not None:
             raise _JobError(code)
 
-        translation, fields, mismatches = _analyze(text, source_lang)
+        detected = None
+        if source_lang == "auto":
+            detected = detect(text)
+            source_lang = detected["lang"]
+            # Язык и распознанный текст сохраняем сразу: при ошибке перевода пользователь
+            # увидит текст и сможет поправить язык через PATCH.
+            storage.update(doc_id, source_lang=source_lang, detected=detected, source_text=text,
+                           confidence=result["confidence"], used_ocr=result["used_ocr"])
+
+        translation, fields, mismatches = _analyze(text, source_lang, target_lang)
         storage.update(
             doc_id,
             status="ready",
@@ -99,9 +111,9 @@ def process_upload(doc_id: str, path: str, source_lang: str) -> None:
         storage.update(doc_id, status="failed", error_code=_error_code(exc))
 
 
-def submit_upload(doc_id: str, path: str, source_lang: str) -> None:
+def submit_upload(doc_id: str, path: str, source_lang: str, target_lang: str = "de") -> None:
     """Ставит обработку загруженного файла в очередь рабочего потока."""
-    _executor.submit(process_upload, doc_id, path, source_lang)
+    _executor.submit(process_upload, doc_id, path, source_lang, target_lang)
 
 
 def _run_recompute(doc_id: str, new_text: str) -> None:
@@ -112,7 +124,12 @@ def _run_recompute(doc_id: str, new_text: str) -> None:
         code = check_text(new_text)
         if code is not None:
             raise _JobError(code)
-        translation, fields, mismatches = _analyze(new_text, record.source_lang)
+        source_lang = record.source_lang
+        if source_lang == "auto":            # OCR упал до определения языка - определяем по тексту
+            detected = detect(new_text)
+            source_lang = detected["lang"]
+            storage.update(doc_id, source_lang=source_lang, detected=detected)
+        translation, fields, mismatches = _analyze(new_text, source_lang, record.target_lang)
         storage.update(
             doc_id,
             status="ready",
@@ -125,13 +142,15 @@ def _run_recompute(doc_id: str, new_text: str) -> None:
         storage.update(doc_id, status="failed", error_code=_error_code(exc))
 
 
-def recompute(doc_id: str, new_text: str) -> str:
+def recompute(doc_id: str, new_text: str, source_lang: str | None = None,
+              target_lang: str | None = None) -> str:
     """
     Пересчёт по новому тексту без OCR (перевод -> подсветка -> сверка) в рабочем потоке.
+    Можно сменить язык оригинала и/или перевода.
     Статус сразу становится "processing". Возвращает "ok" | "missing" | "busy".
     confidence и used_ocr остаются от исходного OCR.
     """
-    state = storage.begin_reprocess(doc_id, new_text)
+    state = storage.begin_reprocess(doc_id, new_text, source_lang, target_lang)
     if state == "ok":
         try:
             _executor.submit(_run_recompute, doc_id, new_text)

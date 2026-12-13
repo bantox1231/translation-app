@@ -2,225 +2,229 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Translation App</title>
-<style>
-  :root { --bg:#fff; --fg:#1c1f24; --muted:#5d6570; --line:#cfd5dc; --accent:#1f5f8b; --err:#b00020; --warn-bg:#fff4d6;
-          --date:#cfe8ff; --number:#d9f2d0; --name:#f3dcf5; }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg:#16191d; --fg:#e8ebef; --muted:#9aa4af; --line:#3a424b; --accent:#6fb3e0;
-          --err:#ff8a99; --warn-bg:#3d3418; --date:#1d4566; --number:#2a5a24; --name:#59305f; }
-  }
-  body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--fg); }
-  textarea { width: 100%; height: 9rem; box-sizing: border-box; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem; font: inherit; }
-  #docText { height: 13rem; }
-  .row { display: flex; gap: .5rem; align-items: center; margin: .75rem 0; flex-wrap: wrap; }
-  .result { border: 1px solid var(--line); border-radius: 6px; padding: .6rem; margin: .5rem 0; white-space: pre-wrap; }
-  .err { color: var(--err); }
-  small, .muted { color: var(--muted); }
-  nav { display: flex; gap: .5rem; margin: 1rem 0; }
-  nav button { padding: .45rem .9rem; border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 6px; cursor: pointer; }
-  nav button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .notice { background: var(--warn-bg); border-radius: 6px; padding: .5rem .7rem; margin: .5rem 0; }
-  mark { padding: 0 .1rem; border-radius: 3px; color: inherit; }
-  mark.date { background: var(--date); } mark.number { background: var(--number); } mark.name { background: var(--name); }
-  ul { margin: .3rem 0 .3rem 1.2rem; padding: 0; }
-  [hidden] { display: none !important; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171d" media="(prefers-color-scheme: dark)">
+<title>Котормо</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e0262f'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='%23ffc21a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<h1>Translation App</h1>
-<p><small>Всё работает на этом компьютере, данные не уходят в интернет.</small></p>
 
-<nav role="tablist">
-  <button role="tab" id="tabText" aria-selected="true">Текст</button>
-  <button role="tab" id="tabDoc" aria-selected="false">Документ</button>
-</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="9.5" r="1.6" fill="currentColor"/><path d="M3.5 17l5-4.5 4 3.5 3-2.5 5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 
-<!-- ===== Режим текста ===== -->
-<section id="panelText">
-  <textarea id="text" maxlength="8000" placeholder="Вставьте текст (до 8000 символов)"></textarea>
-  <div class="row">
-    <label>Язык оригинала:
-      <select id="src"><option value="ru">Русский</option><option value="ky">Кыргызча</option>
-        <option value="en">English</option><option value="de">Deutsch</option></select></label>
-    <button id="go">Перевести на остальные языки</button>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#e0262f"/>
+        <circle cx="16" cy="16" r="9" fill="#ffc21a"/>
+        <path d="M10.5 13c3.6 2.2 7.4 2.2 11 0M10.5 19c3.6-2.2 7.4-2.2 11 0M13 10.5c2.2 3.6 2.2 7.4 0 11M19 10.5c-2.2 3.6-2.2 7.4 0 11" fill="none" stroke="#e0262f" stroke-width="1.4"/>
+      </svg>
+      <span>Котормо</span>
+    </a>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-text" aria-selected="true"><svg><use href="#i-text"/></svg><span data-i18n="tab.text"></span></button>
+      <button role="tab" id="tab-doc" aria-selected="false"><svg><use href="#i-doc"/></svg><span data-i18n="tab.docs"></span></button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-btn labeled" id="open-history" type="button" data-i18n-title="hist.title">
+        <svg><use href="#i-history"/></svg><span data-i18n="hist.title"></span>
+      </button>
+      <div class="ui-lang" role="group" data-i18n-title="ui.lang">
+        <button type="button" data-ui="ky">Кыр</button>
+        <button type="button" data-ui="ru">Рус</button>
+      </div>
+    </div>
   </div>
-  <div id="out"></div>
-</section>
+</header>
 
-<!-- ===== Режим документов ===== -->
-<section id="panelDoc" hidden>
-  <p class="muted">PDF, PNG или JPEG, до 3 страниц и 10 МБ. Перевод всегда на немецкий.</p>
-  <div class="row">
-    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
-    <label>Язык документа:
-      <select id="docLang"><option value="ru">Русский</option><option value="ky">Кыргызча</option></select></label>
-    <button id="upload">Загрузить и перевести</button>
+<main>
+  <div id="mock-banner" class="alert info" hidden data-i18n="mock"></div>
+
+  <section class="workspace" aria-label="Котормо">
+    <!-- Выбор языков (общий для текста и документов) -->
+    <div class="langbar">
+      <div class="lang-side">
+        <div class="pills" id="src-pills" role="radiogroup" data-i18n-title="lang.from"></div>
+        <label class="lang-select"><span class="sr-only" data-i18n="lang.from"></span><select id="src"></select><svg><use href="#i-chevron"/></svg></label>
+      </div>
+      <button class="icon-btn swap" id="swap" type="button" data-i18n-title="swap"><svg><use href="#i-swap"/></svg></button>
+      <div class="lang-side">
+        <div class="pills" id="tgt-pills" role="radiogroup" data-i18n-title="lang.to"></div>
+        <label class="lang-select"><span class="sr-only" data-i18n="lang.to"></span><select id="tgt"></select><svg><use href="#i-chevron"/></svg></label>
+      </div>
+    </div>
+
+    <!-- ===== Текст ===== -->
+    <div class="panes" id="view-text">
+      <div class="pane">
+        <textarea id="text" maxlength="8000" data-i18n-ph="input.placeholder" data-i18n-title="input.placeholder" spellcheck="false"></textarea>
+        <button class="icon-btn clear" id="clear" type="button" data-i18n-title="clear" hidden><svg><use href="#i-close"/></svg></button>
+        <div class="pane-foot">
+          <div class="detect" id="detect" aria-live="polite"></div>
+          <span class="counter" id="counter"></span>
+          <button class="btn primary" id="go" type="button" data-i18n-title="translate.hint"><span data-i18n="translate"></span></button>
+        </div>
+      </div>
+      <div class="pane out">
+        <div class="out-text" id="out" aria-live="polite"></div>
+        <div class="pane-foot">
+          <span class="note" id="out-note"></span>
+          <button class="icon-btn" id="copy" type="button" data-i18n-title="copy" disabled><svg><use href="#i-copy"/></svg></button>
+          <div class="menu-wrap">
+            <button class="icon-btn" id="dl" type="button" data-i18n-title="download" aria-haspopup="menu" aria-expanded="false" disabled><svg><use href="#i-download"/></svg></button>
+            <div class="menu" id="dl-menu" role="menu" hidden>
+              <button role="menuitem" type="button" data-fmt="docx"><svg><use href="#i-doc"/></svg><span data-i18n="download.docx"></span></button>
+              <button role="menuitem" type="button" data-fmt="txt"><svg><use href="#i-text"/></svg><span data-i18n="download.txt"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Документы ===== -->
+    <div id="view-doc" hidden>
+      <!-- выбор файла -->
+      <div class="drop" id="doc-pick">
+        <div class="drop-art" aria-hidden="true"><svg><use href="#i-doc"/></svg></div>
+        <p class="drop-title desktop-only" data-i18n="drop.title"></p>
+        <p class="drop-title touch-only" data-i18n="drop.mobile"></p>
+        <p class="drop-or desktop-only" data-i18n="drop.or"></p>
+        <div class="drop-buttons">
+          <label class="btn primary touch-only" for="camera"><svg><use href="#i-camera"/></svg><span data-i18n="drop.camera"></span></label>
+          <label class="btn tonal touch-only" for="gallery"><svg><use href="#i-image"/></svg><span data-i18n="drop.gallery"></span></label>
+          <label class="btn tonal touch-only" for="file"><svg><use href="#i-folder"/></svg><span data-i18n="drop.files"></span></label>
+          <label class="btn primary desktop-only" for="file"><svg><use href="#i-upload"/></svg><span data-i18n="drop.choose"></span></label>
+        </div>
+        <p class="drop-formats" data-i18n="drop.formats"></p>
+        <p class="drop-formats" data-i18n="drop.tip"></p>
+        <input type="file" id="file" hidden accept=".pdf,.png,.jpg,.jpeg,.docx,.txt,application/pdf,image/png,image/jpeg,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+        <input type="file" id="gallery" hidden accept="image/*">
+        <input type="file" id="camera" hidden accept="image/*" capture="environment">
+      </div>
+
+      <!-- обработка -->
+      <div class="doc-progress" id="doc-progress" hidden aria-live="polite">
+        <div class="file-chip"><svg><use href="#i-doc"/></svg><span class="file-name" id="progress-file"></span><span class="file-size" id="progress-size"></span></div>
+        <div class="bar" aria-hidden="true"><span></span></div>
+        <p class="progress-title"><span id="progress-text"></span> <span class="muted" id="progress-time"></span></p>
+        <p class="muted" data-i18n="processing.hint"></p>
+      </div>
+
+      <!-- результат -->
+      <div id="doc-ready" hidden>
+        <div class="doc-toolbar">
+          <div class="file-chip"><svg><use href="#i-doc"/></svg><span class="file-name" id="ready-file"></span></div>
+          <div class="toolbar-actions">
+            <button class="icon-btn" id="delete" type="button" data-i18n-title="doc.delete"><svg><use href="#i-trash"/></svg></button>
+            <button class="btn tonal" id="another" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="doc.new"></span></button>
+            <div class="menu-wrap">
+              <button class="btn primary" id="doc-dl" type="button" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-download"/></svg><span data-i18n="doc.download"></span><svg class="chev"><use href="#i-chevron"/></svg></button>
+              <div class="menu right" id="doc-dl-menu" role="menu" hidden>
+                <button role="menuitem" type="button" data-fmt="docx"><svg><use href="#i-doc"/></svg><span data-i18n="download.docx"></span></button>
+                <button role="menuitem" type="button" data-fmt="txt"><svg><use href="#i-text"/></svg><span data-i18n="download.txt"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panes">
+          <div class="pane">
+            <div class="pane-head">
+              <b data-i18n="doc.original"></b>
+              <span class="note" id="doc-detect"></span>
+              <button class="btn text" id="edit" type="button"><svg><use href="#i-edit"/></svg><span data-i18n="doc.edit"></span></button>
+            </div>
+            <div class="hl-bar" id="hl-bar">
+              <label class="switch"><input type="checkbox" id="hl-toggle" checked><span class="track"></span><span data-i18n="hl.toggle"></span></label>
+              <div class="legend" id="legend">
+                <span class="key date" data-i18n="hl.date"></span>
+                <span class="key number" data-i18n="hl.number"></span>
+                <span class="key name" data-i18n="hl.name"></span>
+                <span class="key missing" data-i18n="hl.missing"></span>
+              </div>
+            </div>
+            <div class="out-text marked" id="marked" tabindex="0"></div>
+            <textarea id="doc-text" maxlength="8000" hidden data-i18n-title="doc.original"></textarea>
+            <div class="pane-foot" id="edit-foot" hidden>
+              <span class="counter" id="doc-counter"></span>
+              <button class="btn text" id="cancel-edit" type="button"><span data-i18n="doc.cancel"></span></button>
+              <button class="btn primary" id="recalc" type="button"><span data-i18n="doc.retranslate"></span></button>
+            </div>
+            <p class="ocr-note" id="ocr-note"></p>
+          </div>
+          <div class="pane out">
+            <div class="pane-head">
+              <b data-i18n="doc.translation"></b>
+              <button class="icon-btn" id="doc-copy" type="button" data-i18n-title="copy"><svg><use href="#i-copy"/></svg></button>
+            </div>
+            <div class="out-text" id="doc-out"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="alert error" id="error" role="alert" hidden></div>
+
+  <section class="check" id="check" hidden aria-labelledby="check-title">
+    <div class="check-icon" id="check-icon"></div>
+    <div>
+      <h2 id="check-title" data-i18n="check.title"></h2>
+      <div id="check-body"></div>
+    </div>
+  </section>
+
+  <p class="stored-note" id="stored-note" hidden data-i18n="doc.stored"></p>
+</main>
+
+<footer data-i18n="footer"></footer>
+
+<!-- Журнал -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="history" hidden aria-labelledby="hist-title">
+  <div class="drawer-head">
+    <h2 id="hist-title" data-i18n="hist.title"></h2>
+    <button class="icon-btn" id="close-history" type="button" data-i18n-title="hist.close"><svg><use href="#i-close"/></svg></button>
   </div>
-  <div id="docStatus" class="muted" aria-live="polite"></div>
-  <div id="docResult" hidden>
-    <div class="notice">Машинный черновик, не заверенный перевод. Имена и транслитерацию сверьте с паспортом.</div>
-    <div id="ocrInfo" class="muted"></div>
-    <h3>Распознанный текст <small>(можно исправить)</small></h3>
-    <textarea id="docText" maxlength="8000"></textarea>
-    <div class="row"><button id="recalc">Пересчитать перевод</button></div>
-    <h3>Оригинал с подсветкой</h3>
-    <div class="muted" id="legend"><mark class="date">дата</mark> <mark class="number">номер или сумма</mark> <mark class="name">имя</mark></div>
-    <div class="result" id="docMarked"></div>
-    <h3>Перевод на немецкий</h3>
-    <div class="result" id="docTranslated"></div>
-    <h3>Сверка чисел и дат</h3>
-    <div id="docMismatch"></div>
-    <div class="row"><button id="del">Удалить данные</button></div>
+  <div class="drawer-tools">
+    <label class="switch"><input type="checkbox" id="keep-history" checked><span class="track"></span><span data-i18n="hist.keep"></span></label>
+    <button class="btn text danger" id="clear-history" type="button"><span data-i18n="hist.clear"></span></button>
   </div>
-</section>
+  <ol class="hist-list" id="history-list"></ol>
+  <div class="hist-empty" id="history-empty" hidden>
+    <svg><use href="#i-history"/></svg>
+    <p data-i18n="hist.empty"></p>
+  </div>
+  <p class="drawer-note" data-i18n="hist.note"></p>
+</aside>
 
-<script>
-const names = { ky: "Кыргызча", ru: "Русский", en: "English", de: "Deutsch" };
-const $ = id => document.getElementById(id);
+<div class="toast" id="toast" role="status" hidden></div>
 
-/* ---------- вкладки ---------- */
-function showTab(doc) {
-  $("panelText").hidden = doc; $("panelDoc").hidden = !doc;
-  $("tabText").setAttribute("aria-selected", String(!doc));
-  $("tabDoc").setAttribute("aria-selected", String(doc));
-}
-$("tabText").onclick = () => showTab(false);
-$("tabDoc").onclick = () => showTab(true);
-
-/* ---------- режим текста (как раньше) ---------- */
-$("go").onclick = async () => {
-  const out = $("out");
-  out.textContent = "Перевожу...";
-  try {
-    const r = await fetch("/api/translate-text", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: $("text").value, source_lang: $("src").value })
-    });
-    const j = await r.json();
-    if (!r.ok) { out.innerHTML = '<p class="err"></p>'; out.firstChild.textContent = j.error.message; return; }
-    out.innerHTML = "";
-    for (const [lang, v] of Object.entries(j.data.translations)) {
-      const box = document.createElement("div"); box.className = "result";
-      const title = document.createElement("b"); title.textContent = names[lang];
-      const body = document.createElement("div");
-      body.textContent = v.status === "ok" ? v.text : "Не удалось перевести";
-      box.append(title, body); out.append(box);
-    }
-  } catch (e) { out.textContent = "Сервер недоступен"; }
-};
-
-/* ---------- режим документов ---------- */
-const ERRORS = {
-  FILE_TOO_LARGE: "Файл больше 10 МБ.", UNSUPPORTED_TYPE: "Нужен PDF, PNG или JPEG.", EMPTY_FILE: "Файл пустой.",
-  TOO_MANY_PAGES: "В документе больше 3 страниц.", EMPTY_TEXT: "Текст не найден.", TEXT_TOO_LONG: "Текст длиннее 8000 символов.",
-  CORRUPT_FILE: "Файл повреждён.", PDF_ENCRYPTED: "PDF защищён паролем.", OCR_UNAVAILABLE: "Распознавание недоступно: проверьте Tesseract.",
-  OCR_FAILED: "Не удалось распознать текст.", TRANSLATION_FAILED: "Не удалось перевести.", VALIDATION_ERROR: "Неверный запрос."
-};
-const errText = code => ERRORS[code] || ("Ошибка: " + (code || "неизвестная"));
-let docId = null, timer = null;
-
-function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
-
-async function api(method, url, body) {
-  const opt = { method };
-  if (body instanceof FormData) opt.body = body;
-  else if (body) { opt.headers = { "Content-Type": "application/json" }; opt.body = JSON.stringify(body); }
-  const r = await fetch(url, opt);
-  const j = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, j };
-}
-
-function renderMarked(text, fields) {
-  const box = $("docMarked"); box.textContent = "";
-  let pos = 0;
-  for (const f of fields) {
-    if (f.start < pos) continue;
-    box.append(document.createTextNode(text.slice(pos, f.start)));
-    const m = document.createElement("mark");
-    m.className = f.type; m.textContent = text.slice(f.start, f.end); m.title = f.type;
-    box.append(m); pos = f.end;
-  }
-  box.append(document.createTextNode(text.slice(pos)));
-}
-
-function renderMismatch(mm) {
-  const box = $("docMismatch"); box.textContent = "";
-  const part = (items, title) => {
-    if (!items.length) return;
-    const h = document.createElement("div"); h.textContent = title; box.append(h);
-    const ul = document.createElement("ul");
-    for (const it of items) { const li = document.createElement("li"); li.textContent = it.value + " (" + it.type + ")"; ul.append(li); }
-    box.append(ul);
-  };
-  part(mm.missing || [], "Есть в оригинале, но нет в переводе:");
-  part(mm.extra || [], "Есть в переводе, но нет в оригинале (возможно, выдумано):");
-  if (!box.firstChild) box.textContent = "Расхождений не найдено.";
-}
-
-function showDoc(d) {
-  $("docResult").hidden = false;
-  $("docText").value = d.source_text || "";
-  renderMarked(d.source_text || "", d.highlights || []);
-  $("docTranslated").textContent = d.translated_text || "";
-  renderMismatch(d.mismatches || { missing: [], extra: [] });
-  $("ocrInfo").textContent = d.used_ocr
-    ? "Текст распознан с изображения" + (d.confidence != null ? ", уверенность " + Math.round(d.confidence) + "%" : "") +
-      (d.confidence != null && d.confidence < 70 ? ". Качество низкое: проверьте текст." : ".")
-    : "Текст взят из PDF без распознавания.";
-}
-
-function poll() {
-  stopPolling();
-  timer = setInterval(async () => {
-    try {
-      const { ok, status, j } = await api("GET", "/api/documents/" + docId);
-      if (status === 404) { stopPolling(); $("docStatus").textContent = "Документ удалён."; $("docResult").hidden = true; return; }
-      if (!ok) { stopPolling(); $("docStatus").textContent = "Ошибка сервера."; return; }
-      const d = j.data;
-      if (d.status === "processing") { $("docStatus").textContent = "Обрабатываю..."; return; }
-      stopPolling();
-      if (d.status === "failed") { $("docStatus").textContent = errText(d.error_code); $("docStatus").className = "err"; return; }
-      $("docStatus").className = "muted"; $("docStatus").textContent = "Готово.";
-      showDoc(d);
-    } catch (e) { stopPolling(); $("docStatus").textContent = "Сервер недоступен."; }
-  }, 1500);
-}
-
-$("upload").onclick = async () => {
-  const f = $("file").files[0];
-  const st = $("docStatus"); st.className = "muted";
-  if (!f) { st.textContent = "Выберите файл."; return; }
-  stopPolling(); $("docResult").hidden = true; st.textContent = "Загружаю...";
-  const fd = new FormData(); fd.append("file", f); fd.append("source_lang", $("docLang").value);
-  try {
-    const { ok, j } = await api("POST", "/api/documents", fd);
-    if (!ok) { st.className = "err"; st.textContent = errText(j.error && j.error.code); return; }
-    docId = j.data.id; st.textContent = "Обрабатываю..."; poll();
-  } catch (e) { st.className = "err"; st.textContent = "Сервер недоступен."; }
-};
-
-$("recalc").onclick = async () => {
-  if (!docId) return;
-  const st = $("docStatus"); st.className = "muted";
-  try {
-    const { ok, j } = await api("PATCH", "/api/documents/" + docId + "/text", { source_text: $("docText").value });
-    if (!ok) { st.className = "err"; st.textContent = errText(j.error && j.error.code); return; }
-    st.textContent = "Пересчитываю..."; poll();
-  } catch (e) { st.className = "err"; st.textContent = "Сервер недоступен."; }
-};
-
-$("del").onclick = async () => {
-  if (!docId) return;
-  stopPolling();
-  try { await api("DELETE", "/api/documents/" + docId); } catch (e) {}
-  docId = null; $("docResult").hidden = true; $("file").value = "";
-  $("docStatus").className = "muted"; $("docStatus").textContent = "Данные удалены.";
-};
-
-window.addEventListener("pagehide", () => { if (docId) navigator.sendBeacon && fetch("/api/documents/" + docId, { method: "DELETE", keepalive: true }).catch(() => {}); });
-</script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

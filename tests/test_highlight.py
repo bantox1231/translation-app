@@ -142,3 +142,14 @@ def test_realistic_document_is_sorted_and_consistent():
     assert [f["start"] for f in fields] == sorted(f["start"] for f in fields)
     for f in fields:
         assert text[f["start"]:f["end"]] == f["value"]
+
+def test_kyrgyz_dates_and_som_cases():
+    from src.checks.compare import compare
+    text = "Бул маалымкат 2024-жылдын 12-мартында берилди. Айлык акысы 40000 сомду түзөт. 2022-жылдын 31-майы, № 288"
+    fields = find_fields(text)
+    values = {(f["type"], f["value"]) for f in fields}
+    assert ("date", "2024-жылдын 12-мартында") in values
+    assert ("date", "2022-жылдын 31-майы") in values
+    assert ("number", "40000 сомду") in values
+    tr = "Diese Bescheinigung wurde am 12. März 2024 ausgestellt. Das Gehalt beträgt 40.000 Som. 31. Mai 2022, Nr. 288"
+    assert compare(fields, tr) == {"missing": [], "extra": []}

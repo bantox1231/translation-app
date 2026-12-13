@@ -156,7 +156,8 @@ def test_file_larger_than_limit_is_rejected(client, tmp_dir, ocr):
 
 
 def test_unsupported_type_is_rejected(client, tmp_dir):
-    response = upload(client, b"SECRET-CONTENT-MARKER plain text", filename="notes.txt")
+    # Двоичные данные неизвестного формата (обычный текст теперь принимается как TXT).
+    response = upload(client, b"\x00\x01\x02SECRET-CONTENT-MARKER", filename="notes.txt")
     assert response.status_code == 415
     assert err_code(response) == "UNSUPPORTED_TYPE"
     assert_no_leak(response)
@@ -174,7 +175,7 @@ def test_empty_file_is_rejected(client, tmp_dir):
 
 
 def test_invalid_source_lang_is_rejected(client, tmp_dir):
-    response = upload(client, lang="en")
+    response = upload(client, lang="xx")
     assert response.status_code == 422
     assert err_code(response) == "VALIDATION_ERROR"
     assert_no_leak(response)
@@ -437,7 +438,7 @@ def test_unexpected_errors_do_not_leak_details(client, ocr, translator):
 def test_error_responses_do_not_echo_input(client):
     marker = "SECRET-CONTENT-MARKER"
     responses = [
-        upload(client, marker.encode(), filename="secret_passport_ivanov.txt"),
+        upload(client, b"\x00\x01" + marker.encode(), filename="secret_passport_ivanov.txt"),
         upload(client, lang=marker),
         client.post("/api/documents", data={"source_lang": marker}),  # нет файла
         client.patch(f"/api/documents/{'0' * 32}/text", json={"source_text": marker}),

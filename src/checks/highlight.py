@@ -77,6 +77,21 @@ def build_word_date_re(month_names) -> "re.Pattern":
 _WORD_DATE_RE = build_word_date_re(KY_MONTHS)
 
 
+# Кыргызские даты: «2024-жылдын 12-мартында», «2022-жылдын 31-майы», «2024-ж. 5-сентябрда».
+# Месяц - основа русского названия с любым кыргызским окончанием.
+KY_MONTH_STEMS = {
+    "январ": 1, "феврал": 2, "март": 3, "апрел": 4, "май": 5, "июн": 6,
+    "июл": 7, "август": 8, "сентябр": 9, "октябр": 10, "ноябр": 11, "декабр": 12,
+}
+KY_DATE_RE = re.compile(
+    r"(?<![0-9])([0-9]{4})" + _SP + r"*-?" + _SP + r"*ж(?:ылдын|ылы|ыл|\.)"
+    + r"\s*([0-9]{1,2})" + _SP + r"*-?" + _SP + r"*("
+    + "|".join(sorted(KY_MONTH_STEMS, key=len, reverse=True))
+    + r")[а-яөүң]*",
+    re.IGNORECASE,
+)
+
+
 def to_valid_date(day: int, month: int, year: int):
     """Возвращает (день, месяц, год), если такая дата существует, иначе None."""
     try:
@@ -104,6 +119,11 @@ def iter_dates(text: str, word_re, months: dict):
         if date:
             yield m.start(), m.end(), date
 
+    for m in KY_DATE_RE.finditer(text):
+        date = to_valid_date(int(m.group(2)), KY_MONTH_STEMS[m.group(3).lower()], int(m.group(1)))
+        if date:
+            yield m.start(), m.end(), date
+
     for m in word_re.finditer(text):
         month = lookup.get(" ".join(m.group(2).lower().split()))
         if month is None:
@@ -128,7 +148,7 @@ _GROUP_SEP = r"[ \u00a0\u202f.,]"
 _AMOUNT = r"(?:[0-9]{1,3}(?:" + _GROUP_SEP + r"[0-9]{3})+|[0-9]+)(?:[.,][0-9]{1,2})?"
 # Валюта: русский/кыргызский, немецкий (для переводов), коды.
 _CURRENCY_WORD = (
-    r"(?:сом(?:ов|а|у|ы|ом)?|руб(?:лей|ля|ль|\.)?|тенге|долл(?:аров|ара|ар|\.)?|евро"
+    r"(?:сом(?:ов|а|у|ы|ом|ду|дун|го|дон|дук)?|руб(?:лей|ля|ль|\.)?|тенге|долл(?:аров|ара|ар|\.)?|евро"
     r"|som|euro|rubel|dollar|usd|eur|kgs|rub|kzt)"
 )
 # Число + валюта: «1 500,50 сом», «1.500,50 Som», «100 €».
@@ -219,11 +239,30 @@ def _merge_overlapping(spans: list) -> list:
     return merged
 
 
+# Слова названий органов и документов: цепочка с ними - не имя («Кыргыз Республикасынын Эмгек»).
+_NOT_NAME_WORDS = {
+    "кыргыз", "кыргызской", "кыргызская", "республикасынын", "республикасы", "республики", "республика",
+    "министрлер", "кабинетинин", "кабинети", "кабинета", "кабинет", "министров", "министерство",
+    "министрлиги", "министрлигинин", "мамлекеттик", "президентинин", "президенти", "жогорку", "кеңеш",
+    "кеңешинин", "эмгек", "кодекс", "кодекси", "кодексинин", "закон", "закона", "мыйзамы", "мыйзамынын",
+    "бишкек", "ош", "чүй", "банк", "университет", "университети",
+}
+
+# Инициалы и фамилия: «А.А. Асанов», «Асанов А.А.».
+_INITIALS_NAME_RE = re.compile(
+    _L_BEFORE + r"(?:[" + _UP + r"]\.[ \t ]?){1,2}" + _CAPWORD + _L_AFTER
+    + r"|" + _L_BEFORE + _CAPWORD + _SP + r"+[" + _UP + r"]\.[ \t ]?[" + _UP + r"]\."
+)
+
+
 def _name_spans(text: str) -> list:
     spans = []
     for m in _NAME_RUN_RE.finditer(text):
-        if 2 <= len(m.group().split()) <= 3:
+        words = m.group().split()
+        if 2 <= len(words) <= 3 and not any(w.lower() in _NOT_NAME_WORDS for w in words):
             spans.append(m.span())
+    for m in _INITIALS_NAME_RE.finditer(text):
+        spans.append(m.span())
     for m in _NAME_LABEL_RE.finditer(text):
         spans.append(m.span("val"))
     for m in _PATRONYMIC_RE.finditer(text):

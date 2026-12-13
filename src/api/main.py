@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from src import config
 from src.translation.model import translator
-from . import routes_text, routes_documents
+from . import routes_text, routes_documents, routes_export
 from .errors import ApiError
 
 
@@ -53,6 +53,7 @@ async def validation_error(_, __):
 
 app.include_router(routes_text.router, prefix="/api")
 app.include_router(routes_documents.router, prefix="/api")
+app.include_router(routes_export.router, prefix="/api")
 
 if config.FRONTEND_DIR.exists():   # отдаём фронтенд с того же адреса (после всех /api маршрутов)
     app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")

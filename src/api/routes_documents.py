@@ -7,6 +7,7 @@
 Сообщения об ошибках фиксированные, без имён файлов и без содержимого документов.
 """
 import os
+from typing import Literal, Optional
 
 from fastapi import APIRouter, File, Form, UploadFile
 from pydantic import BaseModel
@@ -19,7 +20,8 @@ from src.documents import service
 router = APIRouter()
 
 _CHUNK_SIZE = 64 * 1024
-_ALLOWED_LANGS = ("ky", "ru")
+_TARGET_LANGS = ("ky", "ru", "en", "de")
+_SOURCE_LANGS = _TARGET_LANGS + ("auto",)
 
 # Фиксированные тексты сообщений (правьте при необходимости).
 _MESSAGES = {
@@ -43,6 +45,8 @@ def _error(status: int, code: str) -> ApiError:
 
 class TextBody(BaseModel):
     source_text: str
+    source_lang: Optional[Literal["ky", "ru", "en", "de"]] = None   # сменить язык оригинала
+    target_lang: Optional[Literal["ky", "ru", "en", "de"]] = None   # сменить язык перевода
 
 
 async def _receive_file(file: UploadFile, doc_id: str) -> str:
@@ -71,17 +75,18 @@ async def _receive_file(file: UploadFile, doc_id: str) -> str:
 
 
 @router.post("/documents")
-async def upload_document(file: UploadFile = File(...), source_lang: str = Form(...)):
-    if source_lang not in _ALLOWED_LANGS:
+async def upload_document(file: UploadFile = File(...), source_lang: str = Form("auto"),
+                          target_lang: str = Form("de")):
+    if source_lang not in _SOURCE_LANGS or target_lang not in _TARGET_LANGS or source_lang == target_lang:
         raise _error(422, "VALIDATION_ERROR")
 
-    doc_id = storage.create(source_lang)
+    doc_id = storage.create(source_lang, target_lang)
     accepted = False
     try:
         ext = await _receive_file(file, doc_id)
         final = storage.final_path(doc_id, ext)
         os.replace(storage.part_path(doc_id), final)
-        service.submit_upload(doc_id, str(final), source_lang)
+        service.submit_upload(doc_id, str(final), source_lang, target_lang)
         accepted = True
     finally:
         await file.close()
@@ -99,6 +104,9 @@ def get_document(doc_id: str):
     return {
         "data": {
             "status": record.status,
+            "source_lang": record.source_lang,
+            "target_lang": record.target_lang,
+            "detected": record.detected,
             "source_text": record.source_text,
             "translated_text": record.translated_text,
             "highlights": record.highlights,
@@ -119,7 +127,7 @@ def patch_document_text(doc_id: str, body: TextBody):
     if code is not None:
         raise _error(_TEXT_ERROR_STATUS[code], code)
 
-    state = service.recompute(doc_id, body.source_text)
+    state = service.recompute(doc_id, body.source_text, body.source_lang, body.target_lang)
     if state == "missing":
         raise _error(404, "NOT_FOUND")
     if state == "busy":
