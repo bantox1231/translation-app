@@ -1,0 +1,14 @@
+﻿.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+/models/
+/data/
+/results/
+/tmp/
+*.tar.gz
+*.safetensors
+*.csv
+*.bin
+*.pt
+*.pth

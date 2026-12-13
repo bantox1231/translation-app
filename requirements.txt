@@ -1,0 +1,19 @@
+# Сервис. Используйте то же .venv, в котором вы обучали модель (там уже стоит torch под вашу RTX 5070 Ti).
+# Когда всё заработает, выполните `pip freeze > requirements-lock.txt` и закрепите версии.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pydantic>=2.6
+transformers>=4.40
+peft>=0.10
+torch
+gradio>=4.0          # только для scripts/demo_gradio.py
+sacrebleu>=2.4       # только для оценки качества
+pandas
+# для режима документов (позже):
+# pytesseract
+# pdf2image
+# pillow
+# для тестов:
+# pytest
+# httpx
