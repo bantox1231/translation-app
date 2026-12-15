@@ -49,8 +49,11 @@ MAX_DOC_BYTES = 10 * 1024 * 1024
 # --- Режим заглушки: сервис отвечает без модели (для фронтенда и тестов) ---
 USE_MOCK = os.getenv("MOCK_TRANSLATOR") == "1"
 
-# Путь к tesseract.exe (поправьте под свою установку).
-TESSERACT_CMD = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+# Путь к tesseract.exe. Сначала переносная копия в проекте (tools/tesseract, её кладёт install.bat),
+# потом переменная окружения TESSERACT_CMD, потом обычная установка.
+_TESSERACT_LOCAL = ROOT / "tools" / "tesseract" / "tesseract.exe"
+TESSERACT_CMD = (str(_TESSERACT_LOCAL) if _TESSERACT_LOCAL.exists()
+                 else os.getenv("TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe"))
 
 # Максимум пикселей изображения для OCR; большие картинки (и отрисованные страницы PDF) уменьшаются.
 MAX_IMAGE_PIXELS = 25_000_000

@@ -1,0 +1,26 @@
+# Точные версии, на которых проект проверен (Windows, Python 3.11, процессор).
+# Ставит install.bat; без gradio, он нужен только для scripts/demo_gradio.py.
+fastapi==0.168.0
+starlette==1.10.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+pydantic==2.14.4
+transformers==5.27.1
+tokenizers==0.23.3
+safetensors==0.8.0
+accelerate==1.16.0
+peft==0.22.0
+torch==2.15.0
+sacrebleu==2.6.0
+pandas==3.1.2
+sentencepiece==0.2.3
+scikit-learn==1.9.1
+joblib==1.6.0
+pymupdf==2.2
+pytesseract==0.3.13
+pillow==13.0.0
+numpy==2.4.6
+python-docx==1.2.0
+rapidfuzz==3.14.7
+pytest==9.2.0
+httpx==0.29.0

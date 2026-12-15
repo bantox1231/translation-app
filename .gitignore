@@ -12,3 +12,6 @@ __pycache__/
 *.bin
 *.pt
 *.pth
+
+/tools/
+/dist/
